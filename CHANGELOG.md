@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-11-28
+
 ### Added
 
 - ``HttpServiceDependencyConfig`` gained ``keepalive_timeout`` (idle pooled
@@ -1297,7 +1299,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Exception chaining preserved via `raise ... from` syntax
   - Comprehensive test suite for exception mapping utilities (72 tests)
 
-[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.5.0...HEAD
+[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.7.0...HEAD
+[7.7.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.1...v7.7.0
+[7.6.1]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.0...v7.6.1
+[7.6.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.5.0...v7.6.0
 [7.5.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.4.1...v7.5.0
 [7.4.1]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.4.0...v7.4.1
 [7.4.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.3.4...v7.4.0
