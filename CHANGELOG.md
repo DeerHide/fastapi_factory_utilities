@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.8.0] - 2026-11-30
+
 ### Security
 
 - The JWT decoder pins ``iss`` to ``JWTBearerAuthenticationConfig.issuer`` and
@@ -1339,7 +1341,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Exception chaining preserved via `raise ... from` syntax
   - Comprehensive test suite for exception mapping utilities (72 tests)
 
-[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.7.0...HEAD
+[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.8.0...HEAD
+[7.8.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.7.0...v7.8.0
 [7.7.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.1...v7.7.0
 [7.6.1]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.0...v7.6.1
 [7.6.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.5.0...v7.6.0
