@@ -118,7 +118,12 @@ class AbstractManagedListener(AbstractListener[GenericManagedMessageType], Gener
             body = incoming_message.body.decode("utf-8")
             json_body = json.loads(body)
         except json.JSONDecodeError as error:
-            _logger.error("Failed to decode message", error=error, body=incoming_message.body)
+            _logger.error(
+                "Failed to decode message",
+                error_type=type(error).__name__,
+                body_size=len(incoming_message.body),
+                message_id=incoming_message.message_id,
+            )
             self._telemetry.record_settlement(
                 listener=self._name,
                 outcome=MessageDeliveryOutcome.REQUEUE if requeue_poison else MessageDeliveryOutcome.ACK,
@@ -127,7 +132,12 @@ class AbstractManagedListener(AbstractListener[GenericManagedMessageType], Gener
             await incoming_message.reject(requeue=requeue_poison)
             return
         except Exception as error:
-            _logger.error("Failed to decode message", error=error, body=incoming_message.body)
+            _logger.error(
+                "Failed to decode message",
+                error_type=type(error).__name__,
+                body_size=len(incoming_message.body),
+                message_id=incoming_message.message_id,
+            )
             self._telemetry.record_settlement(
                 listener=self._name,
                 outcome=MessageDeliveryOutcome.REQUEUE if requeue_poison else MessageDeliveryOutcome.ACK,
@@ -138,7 +148,12 @@ class AbstractManagedListener(AbstractListener[GenericManagedMessageType], Gener
         try:
             message = self._message_type.model_validate(json_body)
         except ValidationError as error:
-            _logger.error("Failed to validate message", error=error, body=body)
+            _logger.error(
+                "Failed to validate message",
+                errors=error.errors(include_input=False, include_url=False),
+                body_size=len(body),
+                message_id=incoming_message.message_id,
+            )
             self._telemetry.record_settlement(
                 listener=self._name,
                 outcome=MessageDeliveryOutcome.REQUEUE if requeue_poison else MessageDeliveryOutcome.ACK,

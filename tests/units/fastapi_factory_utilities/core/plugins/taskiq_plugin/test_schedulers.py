@@ -68,6 +68,7 @@ class TestSchedulerComponentUnits:
         source = AsyncMock()
         source.get_schedules.return_value = [keep, stale]
         component._scheduler_source = source
+        component._legacy_schedules_purged = True
 
         component._schedulers_tasks["keep"] = MagicMock()
 

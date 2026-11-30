@@ -56,19 +56,34 @@ class AbstractListener(AbstractAiopikaResource, Generic[GenericMessageType]):
             body = incoming_message.body.decode("utf-8")
             json_body = json.loads(body)
         except json.JSONDecodeError as e:
-            _logger.error("Failed to decode message", error=e, body=incoming_message.body)
+            _logger.error(
+                "Failed to decode message",
+                error_type=type(e).__name__,
+                body_size=len(incoming_message.body),
+                message_id=incoming_message.message_id,
+            )
             # Poison: invalid JSON never becomes valid by requeue.
             await incoming_message.reject(requeue=False)
             return
         except Exception as e:
-            _logger.error("Failed to decode message", error=e, body=incoming_message.body)
+            _logger.error(
+                "Failed to decode message",
+                error_type=type(e).__name__,
+                body_size=len(incoming_message.body),
+                message_id=incoming_message.message_id,
+            )
             await incoming_message.reject(requeue=False)
             return
         # Validate the message body to the message type
         try:
             message = self._message_type.model_validate(json_body)
         except ValidationError as e:
-            _logger.error("Failed to validate message", error=e, body=body)
+            _logger.error(
+                "Failed to validate message",
+                errors=e.errors(include_input=False, include_url=False),
+                body_size=len(body),
+                message_id=incoming_message.message_id,
+            )
             # Poison: schema mismatch never becomes valid by requeue.
             await incoming_message.reject(requeue=False)
             return

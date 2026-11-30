@@ -5,6 +5,7 @@ It enables registration, configuration, and management of scheduled tasks in Fas
 """
 
 import asyncio
+import json
 from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any, ClassVar, Self, cast
@@ -22,6 +23,7 @@ from taskiq import (
 from taskiq.api import run_receiver_task
 from taskiq.cli.scheduler.run import SchedulerLoop
 from taskiq.scheduler.scheduled_task import ScheduledTask
+from taskiq.serializers import JSONSerializer
 from taskiq_redis import (
     ListRedisScheduleSource,
     RedisAsyncResultBackend,
@@ -204,6 +206,8 @@ class SchedulerComponent:
         self._scheduler_source: ListRedisScheduleSource | None = None
         self._schedulers_tasks: dict[str, AsyncTaskiqDecoratedTask[Any, Any]] = {}
         self._name_suffix: str = name_suffix
+        self._redis_connection_string: str | None = None
+        self._legacy_schedules_purged: bool = False
 
     def register_task(self, task: Coroutine[Any, Any, Any], task_name: str) -> None:
         """Register a task.
@@ -251,10 +255,14 @@ class SchedulerComponent:
         # ponytail: keys must start with ``<name_suffix>:`` so per-service Valkey ACL
         # grants (~<svc>:*) cover stream, result, and schedule prefixes.
         key_prefix = self._name_suffix
+        self._redis_connection_string = redis_connection_string
+        # JSON, never pickle: taskiq_redis defaults to PickleSerializer, which turns any
+        # write access to these Valkey keys into code execution in the service.
         self._result_backend = RedisAsyncResultBackend(
             redis_url=redis_connection_string,
             prefix_str=f"{key_prefix}:taskiq:result",
             result_ex_time=120,
+            serializer=JSONSerializer(),
         )
         self._stream_broker = RedisStreamBroker(
             url=redis_connection_string,
@@ -269,6 +277,7 @@ class SchedulerComponent:
         self._scheduler_source = ListRedisScheduleSource(
             url=redis_connection_string,
             prefix=f"{key_prefix}:taskiq:schedule",
+            serializer=JSONSerializer(),
         )
 
         self._scheduler = SingleFlightTaskiqScheduler(
@@ -279,6 +288,34 @@ class SchedulerComponent:
         )
 
         return self
+
+    async def purge_legacy_pickled_schedules(self) -> int:
+        """Delete persisted schedule rows that are not JSON (written by the old pickle serializer).
+
+        Runs once per component; later calls are no-ops. Rows are never unpickled.
+        Cron schedules are re-registered by ``ensure_cron_schedule``.
+
+        Returns:
+            int: Number of rows removed (0 when not configured).
+        """
+        if self._legacy_schedules_purged or self._redis_connection_string is None:
+            return 0
+        removed = 0
+        match = f"{self._name_suffix}:taskiq:schedule:data:*"
+        async with Redis.from_url(self._redis_connection_string) as redis:
+            async for key in redis.scan_iter(match=match):
+                raw = await redis.get(key)
+                if raw is None:
+                    continue
+                try:
+                    json.loads(raw)
+                except (UnicodeDecodeError, ValueError):
+                    await redis.delete(key)
+                    removed += 1
+        self._legacy_schedules_purged = True
+        if removed:
+            _logger.warning("Purged legacy pickled schedules", removed=removed)
+        return removed
 
     async def prune_unregistered_schedules(self) -> int:
         """Delete persisted schedules whose task is no longer registered.
@@ -291,6 +328,7 @@ class SchedulerComponent:
         """
         if self._scheduler_source is None:
             raise ValueError("Scheduler source is not initialized")
+        await self.purge_legacy_pickled_schedules()
         removed = 0
         for schedule in await self._scheduler_source.get_schedules():
             if schedule.task_name not in self._schedulers_tasks:
@@ -322,6 +360,7 @@ class SchedulerComponent:
         """
         if self._scheduler_source is None:
             raise ValueError("Scheduler source is not initialized")
+        await self.purge_legacy_pickled_schedules()
         existing = [
             schedule for schedule in await self._scheduler_source.get_schedules() if schedule.task_name == task_name
         ]
@@ -351,6 +390,7 @@ class SchedulerComponent:
             raise ValueError("Scheduler source is not initialized")
 
         _logger.info("Starting scheduler")
+        await self.purge_legacy_pickled_schedules()
         await self._result_backend.startup()
         await self._stream_broker.startup()
         await self._scheduler.startup()

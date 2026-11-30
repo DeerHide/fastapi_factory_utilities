@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The JWT decoder pins ``iss`` to ``JWTBearerAuthenticationConfig.issuer`` and
+  rejects a token whose signing key (looked up by ``kid``) belongs to another
+  issuer. Before, the issuer came from the JWKS store entry of the token's own
+  key, so with a JWKS store shared by several authorization servers a token of
+  one issuer passed decoding for another issuer's configuration. TEST-332
+- The default ``authorized_algorithms`` only lists asymmetric algorithms
+  (``none`` and ``HS*`` are no longer in the default list). TEST-332
+- The taskiq Redis result backend and schedule source use JSON instead of
+  pickle, so write access to those Valkey keys no longer means code execution
+  in the service. Existing pickled schedule rows are deleted once at startup
+  (never unpickled) and cron schedules are re-registered by
+  ``ensure_cron_schedule``. TEST-332
+- ``AbstractRepository.update`` refuses to create a document that does not
+  exist (Beanie ``save`` is an upsert) and maps a revision conflict to
+  ``OperationError``. TEST-332
+- ``AuditEventObject.pre_publish_hook`` drops undeclared extra fields of the
+  entity before publishing; only declared fields, with ``Redacted`` markers
+  applied, leave the service. TEST-332
+- ``key_from_url`` takes an ``allowed_hosts`` argument to reject URLs on
+  foreign or look-alike hosts, and rejects empty, ``.`` and ``..`` path
+  segments instead of collapsing them. TEST-332
+- ``RedisPlugin.build_key`` rejects parts containing ``:`` so a user-controlled
+  part cannot forge another key namespace. TEST-332
+- The request validation handler no longer echoes the request ``input`` in 422
+  responses. Kratos session validation errors and identity updates no longer
+  put identity values or patch values into exception messages and logs. AMQP
+  listeners log the body size and message id instead of the message body on
+  decode or validation failure. TEST-332
+
+### Fixed
+
+- A ``ValueError`` raised by a pydantic validator now returns 422 instead of
+  500 (the validation handler JSON-encodes the error context). TEST-332
+- ``AbstractRepository.delete_one_by_id`` deletes inside the given session, so
+  a delete in a transaction rolls back with it. TEST-332
+- ``configure_csrf`` registers a handler for ``CsrfProtectError``, so a failed
+  CSRF check returns its 400/401/403 status instead of 500. TEST-332
+
 ## [7.7.0] - 2026-11-28
 
 ### Added

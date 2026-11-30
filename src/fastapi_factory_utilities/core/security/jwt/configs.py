@@ -38,7 +38,8 @@ class JWTBearerAuthenticationConfig(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
 
     authorized_algorithms: list[str] = Field(
-        default_factory=lambda: list(get_default_algorithms().keys()), description="The authorized algorithms."
+        default_factory=lambda: [alg for alg in get_default_algorithms() if alg in requires_cryptography],
+        description="The authorized algorithms (asymmetric only).",
     )
 
     authorized_audiences: list[str] = Field(

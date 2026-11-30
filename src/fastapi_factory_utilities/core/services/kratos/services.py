@@ -70,7 +70,10 @@ class KratosGenericWhoamiService(Generic[GenericKratosSessionObject]):
                         await response.json()
                     )
                 except ValidationError as e:
-                    raise KratosOperationError(message=f"Kratos service error: {e}") from e
+                    # Do not embed ``e``: pydantic messages echo input values (identity traits, tokens).
+                    raise KratosOperationError(
+                        message=f"Kratos session payload invalid ({e.error_count()} validation errors)"
+                    ) from e
 
                 return kratos_session
 
@@ -163,15 +166,14 @@ class KratosIdentityGenericService(Generic[GenericKratosIdentityObject, GenericK
             raise KratosOperationError(
                 message="Failed to update the Kratos identity",
                 identity_id=identity_id,
-                patches=patches,
+                patched_paths=[patch.path for patch in patches],
                 status_code=status_code,
             ) from e
 
         _logger.info(
             "Identity updated successfully",
             identity_id=identity_id,
-            patches=patches,
-            identity=identity,
+            patched_paths=[patch.path for patch in patches],
         )
 
         return identity

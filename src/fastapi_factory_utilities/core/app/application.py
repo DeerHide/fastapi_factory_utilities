@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from fastapi import FastAPI
 from fastapi_csrf_protect import CsrfProtect
+from fastapi_csrf_protect.exceptions import CsrfProtectError
 from structlog.stdlib import BoundLogger, get_logger
 
 from fastapi_factory_utilities.core.api import api
@@ -18,6 +19,7 @@ from fastapi_factory_utilities.core.services.status.services import StatusServic
 from .config import RootConfig
 from .csrf import DependsCsrfProtect
 from .fastapi_builder import FastAPIBuilder
+from .handlers import csrf_protect_exception_handler
 
 if TYPE_CHECKING:
     from beanie import Document
@@ -121,6 +123,8 @@ class ApplicationAbstract(ABC):
         )
         csrf_protect: CsrfProtect = CsrfProtect()
         DependsCsrfProtect.import_to_state(state=self.get_asgi_app().state, csrf_protect=csrf_protect)
+        # A failed CSRF check is a client error (403/400), not an unhandled 500.
+        self.get_asgi_app().add_exception_handler(CsrfProtectError, csrf_protect_exception_handler)
 
     @abstractmethod
     def configure(self) -> None:

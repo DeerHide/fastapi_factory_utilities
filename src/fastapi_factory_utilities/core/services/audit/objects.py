@@ -96,10 +96,11 @@ class AuditEventObject(SearchableEntity, ApiResponseModelAbstract, BaseModel, Ge
 
     @classmethod
     def pre_publish_hook(cls, entity: AuditEventActorGeneric) -> AuditEventActorGeneric:
-        """Redact :class:`~fastapi_factory_utilities.core.utils.api.Redacted` fields.
+        """Redact :class:`~fastapi_factory_utilities.core.utils.api.Redacted` fields and drop undeclared extras.
 
         Default implementation runs :func:`~fastapi_factory_utilities.core.utils.api.redact`
-        so services can mark sensitive fields declaratively. Override to add
+        so services can mark sensitive fields declaratively. Undeclared extra fields
+        (``extra="allow"``) cannot carry ``Redacted`` markers, so they are never published. Override to add
         custom filtering; call ``super().pre_publish_hook(entity)`` first when
         you still want marker-based redaction.
 
@@ -109,4 +110,8 @@ class AuditEventObject(SearchableEntity, ApiResponseModelAbstract, BaseModel, Ge
         Returns:
             The filtered entity.
         """
-        return redact(entity)
+        redacted: AuditEventActorGeneric = redact(entity)
+        if getattr(redacted, "__pydantic_extra__", None):
+            redacted = redacted.model_copy()
+            redacted.__pydantic_extra__ = {}
+        return redacted

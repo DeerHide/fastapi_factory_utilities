@@ -76,10 +76,13 @@ class RedisPlugin(PluginStatusMixin, PluginAbstract):
             The colon-joined key.
 
         Raises:
-            ValueError: If no parts are given or any part is empty.
+            ValueError: If no parts are given, any part is empty, or any part contains ``:``
+                (a part with ``:`` could forge another key's namespace, e.g. ``"realmA:x"``).
         """
         if not parts or any(part == "" for part in parts):
             raise ValueError("build_key requires at least one non-empty part")
+        if any(":" in part for part in parts):
+            raise ValueError("build_key parts must not contain ':'")
         return ":".join((self._name_suffix, *parts))
 
     def on_load(self) -> None:

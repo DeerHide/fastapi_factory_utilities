@@ -1,5 +1,6 @@
 """Canonical object-URL encode/decode for S3 / MinIO path-style URLs."""
 
+from collections.abc import Collection
 from urllib.parse import quote, unquote, urlparse, urlsplit, urlunsplit
 
 # path-style URL needs at least /{bucket}/{key}
@@ -41,28 +42,40 @@ def parse_bucket_and_key(url: str) -> tuple[str, str] | None:
     return bucket_name, "/".join(key_segments)
 
 
-def key_from_url(*, url: str, bucket_name: str) -> str | None:
+def key_from_url(*, url: str, bucket_name: str, allowed_hosts: Collection[str] | None = None) -> str | None:
     """Extract the object key for ``bucket_name`` from a stored URL.
 
     Accepts path-style (``/<bucket>/<key>``) and virtual-host style
-    (``<bucket>.host/<key>``). The host is otherwise ignored.
+    (``<bucket>.host/<key>``). When ``allowed_hosts`` is given, the URL host
+    (path-style) or the host after ``<bucket>.`` (virtual-host style) must be
+    one of them; pass it whenever the URL comes from a client. Empty path
+    segments (``a//b``) are rejected rather than collapsed.
 
     Args:
         url: Absolute storage URL.
         bucket_name: Expected physical bucket name.
+        allowed_hosts: Storage hosts (``host`` or ``host:port``) the URL may point at.
 
     Returns:
         Object key, or ``None`` if the URL does not reference ``bucket_name``.
     """
     parsed = urlparse(url)
-    segments: list[str] = [segment for segment in unquote(parsed.path).split("/") if segment]
-    if not segments:
+    host: str = parsed.netloc.rsplit("@", 1)[-1].lower()
+    segments: list[str] = unquote(parsed.path).lstrip("/").split("/")
+    if any(segment in ("", ".", "..") for segment in segments):
         return None
+    bucket_host_prefix: str = f"{bucket_name.lower()}."
+    storage_host: str
+    key_segments: list[str]
     if segments[0] == bucket_name:
-        return "/".join(segments[1:]) if len(segments) > 1 else None
-    if parsed.netloc.startswith(f"{bucket_name}."):
-        return "/".join(segments)
-    return None
+        storage_host, key_segments = host, segments[1:]
+    elif host.startswith(bucket_host_prefix):
+        storage_host, key_segments = host.removeprefix(bucket_host_prefix), segments
+    else:
+        return None
+    if not key_segments or (allowed_hosts is not None and storage_host not in {h.lower() for h in allowed_hosts}):
+        return None
+    return "/".join(key_segments)
 
 
 def inject_public_path_prefix(url: str, path_prefix: str | None) -> str:
