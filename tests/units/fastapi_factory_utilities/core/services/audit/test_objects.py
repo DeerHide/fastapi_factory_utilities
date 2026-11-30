@@ -398,3 +398,19 @@ class TestAuditEventObject:
         assert restored.entity == original.entity
         assert restored.domain == original.domain
         assert restored.service == original.service
+
+
+class TestPrePublishHookExtras:
+    """``pre_publish_hook`` never publishes undeclared extra fields."""
+
+    def test_extras_are_dropped_and_original_untouched(self) -> None:
+        """Extras (which cannot carry ``Redacted`` markers) are stripped from the snapshot."""
+        entity: AuditableEntity[uuid.UUID] = AuditableEntity(
+            id=uuid.uuid4(),
+            created_at=datetime.datetime.now(datetime.UTC),
+            updated_at=datetime.datetime.now(datetime.UTC),
+            password_hash="argon2$secret",  # pyright: ignore[reportCallIssue]
+        )
+        published = AuditEventObject.pre_publish_hook(entity)
+        assert "password_hash" not in published.model_dump()
+        assert entity.model_dump()["password_hash"] == "argon2$secret"

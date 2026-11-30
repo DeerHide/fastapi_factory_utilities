@@ -294,41 +294,59 @@ class TestDecodeJWTTokenPayload:
             )
 
     @pytest.mark.asyncio
-    async def test_decode_with_explicit_issuer_overrides_config_issuer(
+    async def test_decode_rejects_key_issuer_different_from_config_issuer(
+        self,
+        jwt_token: JWTToken,
+        mock_public_key: MagicMock,
+        minimal_config: JWTBearerAuthenticationConfig,
+    ) -> None:
+        """A signing key owned by another issuer is rejected before decoding.
+
+        Guards a shared JWKS store (several authorization servers) from letting one
+        issuer's tokens authenticate against another issuer's configuration.
+
+        Args:
+            jwt_token (JWTToken): The JWT token.
+            mock_public_key (MagicMock): The mock public key.
+            minimal_config (JWTBearerAuthenticationConfig): The config (has different issuer).
+        """
+        other_issuer: OAuth2Issuer = OAuth2Issuer("https://explicit-issuer.example")
+        with patch("fastapi_factory_utilities.core.security.jwt.decoders.decode") as mock_decode:
+            with pytest.raises(InvalidJWTError, match="configured issuer"):
+                await decode_jwt_token_payload(
+                    jwt_token=jwt_token,
+                    public_key=mock_public_key,
+                    jwt_bearer_authentication_config=minimal_config,
+                    issuer=other_issuer,
+                )
+            mock_decode.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_decode_with_matching_key_issuer_uses_config_issuer(
         self,
         jwt_token: JWTToken,
         mock_public_key: MagicMock,
         minimal_config: JWTBearerAuthenticationConfig,
         decoded_payload: dict[str, Any],
     ) -> None:
-        """Test that passing explicit issuer to decode_jwt_token_payload overrides config.issuer.
+        """A key owned by the configured issuer decodes with ``iss`` pinned to the config.
 
         Args:
             jwt_token (JWTToken): The JWT token.
             mock_public_key (MagicMock): The mock public key.
-            minimal_config (JWTBearerAuthenticationConfig): The config (has different issuer).
+            minimal_config (JWTBearerAuthenticationConfig): The config.
             decoded_payload (dict[str, Any]): The decoded payload.
         """
-        explicit_issuer: OAuth2Issuer = OAuth2Issuer("https://explicit-issuer.example")
         with patch("fastapi_factory_utilities.core.security.jwt.decoders.decode") as mock_decode:
             mock_decode.return_value = decoded_payload
-
             result = await decode_jwt_token_payload(
                 jwt_token=jwt_token,
                 public_key=mock_public_key,
                 jwt_bearer_authentication_config=minimal_config,
-                issuer=explicit_issuer,
+                issuer=minimal_config.issuer,
             )
-
             assert result == decoded_payload
-            mock_decode.assert_called_once_with(
-                jwt=jwt_token,
-                key=mock_public_key,
-                algorithms=minimal_config.authorized_algorithms,
-                options={"verify_signature": True},
-                issuer=explicit_issuer,
-                audience=minimal_config.authorized_audiences,
-            )
+            assert mock_decode.call_args.kwargs["issuer"] == minimal_config.issuer
 
     @pytest.mark.asyncio
     async def test_decode_raises_invalid_jwt_error_on_invalid_token(

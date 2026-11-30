@@ -37,8 +37,10 @@ class TestJWTBearerAuthenticationConfig:
     def test_default_authorized_algorithms(self) -> None:
         """Test that default authorized algorithms are set correctly."""
         config = JWTBearerAuthenticationConfig(authorized_audiences=["test-api"], issuer=_DEFAULT_ISSUER)
-        expected_algorithms = list(get_default_algorithms().keys())
+        expected_algorithms = [alg for alg in get_default_algorithms() if alg in requires_cryptography]
         assert config.authorized_algorithms == expected_algorithms
+        assert "none" not in config.authorized_algorithms
+        assert not any(alg.startswith("HS") for alg in config.authorized_algorithms)
 
     def test_can_be_initialized_with_all_fields(self) -> None:
         """Test that the config can be initialized with all fields."""

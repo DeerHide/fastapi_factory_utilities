@@ -1,5 +1,7 @@
 """Unit tests for the S3 object-URL codec."""
 
+import pytest
+
 from fastapi_factory_utilities.core.plugins.s3_plugin.urls import (
     build_object_url,
     inject_public_path_prefix,
@@ -90,6 +92,49 @@ class TestKeyFromUrl:
     def test_foreign_bucket_returns_none(self) -> None:
         """URLs for a different bucket return None."""
         assert key_from_url(url="http://host/other/obj", bucket_name="media-bucket") is None
+
+    def test_allowed_hosts_rejects_foreign_path_style_host(self) -> None:
+        """A path-style URL on a host outside allowed_hosts is rejected."""
+        assert (
+            key_from_url(
+                url="https://evil.example/media-bucket/realmB/obj",
+                bucket_name="media-bucket",
+                allowed_hosts=["minio.minio-tenant.svc"],
+            )
+            is None
+        )
+
+    def test_allowed_hosts_rejects_lookalike_virtual_host(self) -> None:
+        """<bucket>.evil.com is rejected when its storage host is not allowed."""
+        assert (
+            key_from_url(
+                url="https://media-bucket.evil.com/realmB/obj",
+                bucket_name="media-bucket",
+                allowed_hosts=["s3.example.com"],
+            )
+            is None
+        )
+
+    def test_allowed_hosts_accepts_known_hosts(self) -> None:
+        """Allowed hosts resolve for both URL styles (case-insensitive)."""
+        hosts = ["MinIO.minio-tenant.svc", "s3.example.com"]
+        path_style = "http://minio.minio-tenant.svc/media-bucket/a/b"
+        virtual_host = "http://media-bucket.s3.example.com/a/b"
+        assert key_from_url(url=path_style, bucket_name="media-bucket", allowed_hosts=hosts) == "a/b"
+        assert key_from_url(url=virtual_host, bucket_name="media-bucket", allowed_hosts=hosts) == "a/b"
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://host/media-bucket/a//b",
+            "http://host/media-bucket/a/../b",
+            "http://host/media-bucket/./b",
+            "http://host/media-bucket/",
+        ],
+    )
+    def test_rejects_empty_or_dot_segments(self, url: str) -> None:
+        """Empty, . and .. segments are rejected instead of normalised."""
+        assert key_from_url(url=url, bucket_name="media-bucket") is None
 
 
 class TestInjectPublicPathPrefix:

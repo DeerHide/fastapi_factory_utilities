@@ -8,6 +8,7 @@ from typing import Any, Generic, TypeVar, get_args
 from uuid import UUID
 
 from beanie import SortDirection
+from beanie.exceptions import RevisionIdWasChanged
 from pydantic import BaseModel
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
@@ -145,8 +146,19 @@ class AbstractRepository(ABC, Generic[DocumentGenericType, EntityGenericType]):
         except ValueError as error:
             raise ValueError(f"Failed to create document from entity: {error}") from error
 
+        # ``Document.save`` is an upsert: never let ``update`` create a document that does not
+        # exist (that would bypass the create path and any ownership stamping it applies).
+        try:
+            exists: int = await self._document_type.find({"_id": document.id}, session=session).count()
+        except PyMongoError as error:
+            raise OperationError(f"Failed to update document: {error}") from error
+        if not exists:
+            raise OperationError(f"Failed to update document: no document with ID {document.id}")
+
         try:
             document_updated: DocumentGenericType = await document.save(session=session)
+        except RevisionIdWasChanged as error:
+            raise OperationError("Failed to update document: revision conflict") from error
         except PyMongoError as error:
             raise OperationError(f"Failed to update document: {error}") from error
 
@@ -223,7 +235,7 @@ class AbstractRepository(ABC, Generic[DocumentGenericType, EntityGenericType]):
             return
 
         try:
-            delete_result: DeleteResult | None = await document_to_delete.delete()
+            delete_result: DeleteResult | None = await document_to_delete.delete(session=session)
         except PyMongoError as error:
             raise OperationError(f"Failed to delete document: {error}") from error
 

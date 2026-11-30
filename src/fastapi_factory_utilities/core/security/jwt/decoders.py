@@ -49,7 +49,7 @@ async def decode_jwt_token_payload(
         public_key (PyJWK): The public key.
         jwt_bearer_authentication_config (JWTBearerAuthenticationConfig): The JWT bearer authentication configuration.
         subject (OAuth2Subject | None): The subject.
-        issuer (OAuth2Issuer | None): The issuer.
+        issuer (OAuth2Issuer | None): The issuer owning the signing key; must equal the configured issuer.
 
     Returns:
         dict[str, Any]: The decoded JWT bearer token payload.
@@ -58,9 +58,14 @@ async def decode_jwt_token_payload(
         ExpiredJWTError: If the JWT bearer token is expired.
         InvalidJWTError: If the JWT bearer token is invalid.
     """
+    # The expected issuer is always the configured one. ``issuer`` is the issuer that owns
+    # the signing key (looked up by kid); a key from another issuer is rejected so that a
+    # shared JWKS store cannot let one authorization server mint tokens for another.
+    if issuer is not None and issuer != jwt_bearer_authentication_config.issuer:
+        raise InvalidJWTError("The JWT signing key does not belong to the configured issuer")
     # Additional kwargs for the decode function
     kwargs: dict[str, Any] = {}
-    kwargs["issuer"] = issuer or jwt_bearer_authentication_config.issuer
+    kwargs["issuer"] = jwt_bearer_authentication_config.issuer
     # Audience is always required on the config and always verified (fail closed).
     kwargs["audience"] = jwt_bearer_authentication_config.authorized_audiences
     if subject:

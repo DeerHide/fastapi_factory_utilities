@@ -43,6 +43,15 @@ class TestRedisPluginBuildKey:
         with pytest.raises(ValueError):
             plugin.build_key("count", "", "digest")
 
+    def test_colon_in_part_rejected(self) -> None:
+        """A part containing ':' could forge another key namespace and is rejected."""
+        plugin: RedisPlugin = RedisPlugin(
+            name_suffix="svc",
+            redis_credentials_config=RedisCredentialsConfig(url="redis://localhost:6379"),
+        )
+        with pytest.raises(ValueError, match="must not contain"):
+            plugin.build_key("sessions", "realmA:sessions:x")
+
     def test_empty_name_suffix_rejected(self) -> None:
         """Empty name_suffix is rejected at construction."""
         with pytest.raises(ValueError):

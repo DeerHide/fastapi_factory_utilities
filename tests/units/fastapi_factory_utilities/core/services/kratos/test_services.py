@@ -304,7 +304,7 @@ class TestKratosGenericWhoamiService:
         # Return invalid data that will cause ValidationError
         mock_response = build_mocked_aiohttp_response(
             status=HTTPStatus.OK,
-            json={"invalid": "data"},
+            json={"invalid": "data", "secret_trait": "do-not-leak"},
             reason="OK",
         )
         mock_resource = build_mocked_aiohttp_resource(get=mock_response)
@@ -313,7 +313,8 @@ class TestKratosGenericWhoamiService:
         with pytest.raises(KratosOperationError) as exc_info:
             await service.whoami(cookie_value=cookie_value)
 
-        assert "Kratos service error" in str(exc_info.value)
+        assert "Kratos session payload invalid" in str(exc_info.value)
+        assert "do-not-leak" not in str(exc_info.value)
 
 
 class TestKratosIdentityGenericService:
