@@ -54,7 +54,7 @@ python = ">=3.12,<3.13"
 structlog = ">=26.1.0,<27.0"
 typer = "^0"
 pydantic = "^2.8.2"
-fastapi = ">=0.115.13,<0.164.0"
+fastapi = ">=0.115.13,<0.166.0"
 uvicorn = ">=0.51.0,<1"
 # ponytail: API + semconv stay mandatory so exceptions/JWT/logging no-op without the SDK.
 # SoT for Velmios OTel pairing: floor at coherent 1.45/0.66, ceiling at next major
@@ -127,7 +127,7 @@ types-protobuf = ">=5.29.1.20241207,<7.0.0.0"
 types-psutil = ">=7.2.2.20260518,<8.0.0.0"
 types-pyopenssl = "^24.1.0.20240722"
 types-ujson = "^5.10.0.20240515"
-httpx = "^0.28.1"
+httpx = "^0.28.1 || ^0.29.0"
 minio = "^7"
 pymongo-async-mock = "^0.1.3"
 
