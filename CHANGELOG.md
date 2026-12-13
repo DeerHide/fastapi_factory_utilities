@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.9.0] - 2026-12-13
+
 ### Added
 
 - ``invalidate_introspect_cache(issuer=, subject=, client_id=)`` drops the cached
@@ -1358,7 +1360,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Exception chaining preserved via `raise ... from` syntax
   - Comprehensive test suite for exception mapping utilities (72 tests)
 
-[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.8.0...HEAD
+[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.9.0...HEAD
+[7.9.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.8.0...v7.9.0
 [7.8.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.7.0...v7.8.0
 [7.7.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.1...v7.7.0
 [7.6.1]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.0...v7.6.1
