@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ``Queue(additional_routing_keys=...)`` binds one queue to several routing
   keys on its exchange, for a listener that receives several event types.
   TEST-936
+- Log lines include the keys bound with ``structlog.contextvars.bind_contextvars``
+  (``merge_contextvars`` is now the first processor), so a service can bind
+  request-scoped keys once and find them on every line of that request.
+  TEST-936
 
 ## [7.8.0] - 2026-11-30
 
