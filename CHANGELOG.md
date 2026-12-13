@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ``invalidate_introspect_cache(issuer=, subject=, client_id=)`` drops the cached
+  introspection results of a revoked subject or client, and
+  ``invalidate_all_introspect_cache()`` drops them all (for a consumer whose
+  event connection came back after a drop). Both leave a marker so that an
+  introspection already in flight when the revocation arrives is not cached
+  afterwards. Markers use local monotonic time, so the publisher's clock does
+  not matter. With no call, caching behaves as before. TEST-936
+- ``Queue(additional_routing_keys=...)`` binds one queue to several routing
+  keys on its exchange, for a listener that receives several event types.
+  TEST-936
+
 ## [7.8.0] - 2026-11-30
 
 ### Security
