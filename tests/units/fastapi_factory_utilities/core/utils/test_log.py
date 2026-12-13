@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+import structlog
 
 from fastapi_factory_utilities.core.utils.log import (
     ProbeAccessLogFilter,
@@ -39,6 +40,25 @@ class TestSetupLog:
             for handler in root_logger.handlers
             for log_filter in handler.filters
         )
+
+
+class TestContextvarsInLogs:
+    """Request-scoped keys bound with structlog contextvars reach log lines."""
+
+    def test_bound_contextvars_are_merged(self) -> None:
+        """A key bound with ``bind_contextvars`` is part of the event dict."""
+        with patch("structlog.configure") as configure:
+            setup_log()
+        processors = configure.call_args.kwargs["processors"]
+        assert processors[0] is structlog.contextvars.merge_contextvars
+
+        structlog.contextvars.clear_contextvars()
+        try:
+            structlog.contextvars.bind_contextvars(**{"velmios.auth.persona": "customer"})
+            merged = processors[0](None, "info", {"event": "hello"})
+        finally:
+            structlog.contextvars.clear_contextvars()
+        assert merged["velmios.auth.persona"] == "customer"
 
 
 class TestAddOtelTraceContext:

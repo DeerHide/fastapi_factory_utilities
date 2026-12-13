@@ -29,6 +29,8 @@ from .verifiers import (
     GenericHydraJWTVerifier,
     JWTNoOpIntrospectionVerifier,
     JWTVerifierAbstract,
+    invalidate_all_introspect_cache,
+    invalidate_introspect_cache,
 )
 from .verifiers import JWTNoneVerifier as JWTNoneVerifier  # re-export; omitted from __all__
 
@@ -57,4 +59,6 @@ __all__: list[str] = [
     "NotVerifiedJWTError",
     "configure_jwks_in_memory_store_from_hydra_introspect_services",
     "decode_jwt_token_payload",
+    "invalidate_all_introspect_cache",
+    "invalidate_introspect_cache",
 ]

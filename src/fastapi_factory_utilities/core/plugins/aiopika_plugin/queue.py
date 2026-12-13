@@ -1,5 +1,6 @@
 """Provides the queue for the Aiopika plugin."""
 
+from collections.abc import Sequence
 from typing import ClassVar, Self
 
 from aio_pika.abc import AbstractQueue, TimeoutType
@@ -24,12 +25,26 @@ class Queue(AbstractAiopikaResource):
         auto_delete: bool = False,
         exclusive: bool = True,
         timeout: TimeoutType = DEFAULT_OPERATION_TIMEOUT,
+        additional_routing_keys: Sequence[RoutingKey] = (),
     ) -> None:
-        """Initialize the queue."""
+        """Initialize the queue.
+
+        Args:
+            name: Queue name.
+            exchange: Exchange the queue is bound to.
+            routing_key: Routing key (or topic pattern) of the binding.
+            durable: Whether the queue survives a broker restart.
+            auto_delete: Whether the broker deletes the queue when its last consumer goes.
+            exclusive: Whether only this connection may use the queue.
+            timeout: Timeout of the declare and bind operations.
+            additional_routing_keys: More routing keys bound to the same exchange, for a
+                queue that receives several event types.
+        """
         super().__init__()
         # Initialize the queue properties
         self._name: QueueName = name
         self._routing_key: RoutingKey = routing_key
+        self._routing_keys: tuple[RoutingKey, ...] = (routing_key, *additional_routing_keys)
         self._durable: bool = durable
         self._auto_delete: bool = auto_delete
         self._exclusive: bool = exclusive
@@ -74,11 +89,12 @@ class Queue(AbstractAiopikaResource):
         """Bind the queue to the exchange."""
         assert self._queue is not None
         try:
-            await self._queue.bind(  # pyright: ignore
-                exchange=self._exchange.exchange,
-                routing_key=self._routing_key,
-                timeout=self._timeout,
-            )
+            for routing_key in self._routing_keys:
+                await self._queue.bind(  # pyright: ignore
+                    exchange=self._exchange.exchange,
+                    routing_key=routing_key,
+                    timeout=self._timeout,
+                )
         except Exception as exception:
             raise AiopikaPluginBaseError(
                 message="Failed to bind the queue to the exchange.",
