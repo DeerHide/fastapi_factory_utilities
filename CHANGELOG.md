@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.10.0] - 2027-01-02
+
 ### Security
 
 - Tightened what reaches logs and exception messages so that connection
@@ -1377,7 +1379,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Exception chaining preserved via `raise ... from` syntax
   - Comprehensive test suite for exception mapping utilities (72 tests)
 
-[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.9.0...HEAD
+[Unreleased]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.10.0...HEAD
+[7.10.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.9.0...v7.10.0
 [7.9.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.8.0...v7.9.0
 [7.8.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.7.0...v7.8.0
 [7.7.0]: https://github.com/DeerHide/fastapi_factory_utilities/compare/v7.6.1...v7.7.0
