@@ -12,9 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tightened what reaches logs and exception messages so that connection
   credentials are left out: the AMQP connected line now carries ``host``,
   ``port`` and ``virtual_host`` instead of ``amqp_url``; console tracebacks no
-  longer list frame variables; rejected configuration sections no longer repeat
-  their input; YAML syntax errors report the line and column only; and Redis and
-  Taskiq replaced URL parsing errors with a fixed message. TEST-1192
+  longer list frame variables; YAML syntax errors report the line and column
+  only; and Redis and Taskiq rejected URLs they cannot read safely with a fixed
+  message. TEST-1192
+- Configuration errors stopped quoting input for every model, including
+  application ones: the loader no longer chains the validation error, and it
+  withholds the text of custom validators unless they raise
+  ``InputFreeValueError``. TEST-1192
+- The gRPC OpenTelemetry exporters stopped receiving the user and password of the
+  endpoint URL, which they logged and could not connect with. TEST-1192
+- The S3 plugin set the ``botocore`` and ``aiobotocore`` loggers to ``INFO``, so
+  request headers are no longer printed at ``DEBUG``. TEST-1192
 
 ## [7.9.0] - 2026-12-13
 

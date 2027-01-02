@@ -15,7 +15,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import structlog
+from aiobotocore.session import get_session
 from fastapi import FastAPI
+from pydantic import BaseModel, ValidationError, field_validator
 from pydantic_core import Url
 
 from fastapi_factory_utilities.core.app.config import RootConfig
@@ -24,13 +26,16 @@ from fastapi_factory_utilities.core.plugins.aiopika_plugin.configs import Rabbit
 from fastapi_factory_utilities.core.plugins.aiopika_plugin.exceptions import AiopikaPluginBaseError
 from fastapi_factory_utilities.core.plugins.aiopika_plugin.plugins import AiopikaPlugin
 from fastapi_factory_utilities.core.plugins.odm_plugin.configs import ODMConfig
-from fastapi_factory_utilities.core.plugins.opentelemetry_plugin.configs import OpenTelemetryConfig
+from fastapi_factory_utilities.core.plugins.opentelemetry_plugin.builder import OpenTelemetryPluginBuilder
+from fastapi_factory_utilities.core.plugins.opentelemetry_plugin.configs import OpenTelemetryConfig, ProtocolEnum
 from fastapi_factory_utilities.core.plugins.redis_plugin.configs import RedisCredentialsConfig
 from fastapi_factory_utilities.core.plugins.redis_plugin.plugins import RedisPlugin
+from fastapi_factory_utilities.core.plugins.redis_plugin.urls import check_redis_url
 from fastapi_factory_utilities.core.plugins.s3_plugin.configs import S3Config
+from fastapi_factory_utilities.core.plugins.s3_plugin.plugins import S3Plugin
 from fastapi_factory_utilities.core.plugins.taskiq_plugin.plugins import TaskiqPlugin
 from fastapi_factory_utilities.core.services.status.services import StatusService
-from fastapi_factory_utilities.core.utils.configs import build_config_from_file_in_package
+from fastapi_factory_utilities.core.utils.configs import ValueErrorConfigError, build_config_from_file_in_package
 from fastapi_factory_utilities.core.utils.log import LogModeEnum, setup_log
 
 USER: str = "zzfakeuser"
@@ -187,7 +192,7 @@ _URL: str = f"redis://{USER}:{PASSWORD}@127.0.0.1:1/0"
     ],
 )
 def test_invalid_configuration(logs: _Logs, tmp_path: Path, config_class: Any, section: str, yaml_content: str) -> None:
-    """A rejected config section does not repeat its input, even through ``__cause__``."""
+    """A rejected config section does not repeat its input."""
     path = tmp_path / "application.yaml"
     path.write_text(yaml_content, encoding="utf-8")
 
@@ -207,7 +212,7 @@ def test_invalid_configuration(logs: _Logs, tmp_path: Path, config_class: Any, s
             rendered = _render(exception)
             _logger.exception("Bad configuration.")
 
-    assert "validation error" in rendered
+    assert f"Invalid '{section}'" in rendered
     # pydantic truncates long inputs, so also check that no input is quoted at all.
     assert "input_value" not in rendered
     _assert_clean(rendered)
@@ -277,3 +282,227 @@ def test_taskiq_unparsable_url(logs: _Logs) -> None:
     assert "Invalid Redis URL" in rendered
     _assert_clean(rendered)
     _assert_clean(logs.read())
+
+
+@pytest.mark.parametrize(
+    ("config_class", "data"),
+    [
+        (RabbitMQCredentialsConfig, {"amqp_uri": AMQP_URL}),
+        (RedisCredentialsConfig, {"uri": _URL}),
+        (ODMConfig, {"url": PASSWORD}),
+        (S3Config, {"secret_access_key": PASSWORD}),
+        (OpenTelemetryConfig, {"endpoint": f"ftp://{USER}:{PASSWORD}@h"}),
+        (HttpServiceDependencyConfig, {"ssl_keyfile_password": [PASSWORD]}),
+        (RootConfig, {"csrf": {"secret": [PASSWORD]}}),
+    ],
+)
+def test_direct_validation_error_quotes_no_input(config_class: Any, data: dict[str, Any]) -> None:
+    """The library models hide their input when a service builds them itself."""
+    with pytest.raises(ValidationError) as raised:
+        config_class(**data)
+
+    assert "input_value" not in str(raised.value)
+    _assert_clean(str(raised.value))
+
+
+class _ServiceConfig(BaseModel):
+    """A service's own model: it does not set ``hide_input_in_errors``."""
+
+    client_id: str
+    client_secret: str
+    mode: str = "a"
+
+    @field_validator("mode")
+    @classmethod
+    def check_mode(cls, value: str) -> str:
+        if value != "a":
+            raise ValueError(f"unknown mode {value}")
+        return value
+
+
+class _RaisingConfig(BaseModel):
+    """A model whose constructor raises a plain ``ValueError``."""
+
+    client_secret: str
+
+    def __init__(self, **data: Any) -> None:
+        raise ValueError(f"cannot use {data}")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (_ServiceConfig, f"svc:\n  client_secret: {PASSWORD}\n", "client_id: Field required"),
+        (
+            _ServiceConfig,
+            f"svc:\n  client_id: x\n  client_secret: x\n  mode: {PASSWORD}\n",
+            "mode: rejected (value_error)",
+        ),
+        (_RaisingConfig, f"svc:\n  client_secret: {PASSWORD}\n", "ValueError"),
+    ],
+)
+@pytest.mark.parametrize("error_type", [RuntimeError, None])
+def test_loader_sanitises_any_model(
+    logs: _Logs,
+    tmp_path: Path,
+    case: tuple[Any, str, str],
+    error_type: type[Exception] | None,
+) -> None:
+    """The loader does not depend on the model to keep input out of its errors."""
+    config_class, yaml_content, expected = case
+    path = tmp_path / "application.yaml"
+    path.write_text(yaml_content, encoding="utf-8")
+
+    with patch(
+        "fastapi_factory_utilities.core.utils.configs.get_path_file_in_package",
+        return_value=path,
+    ):
+        with pytest.raises(error_type or ValueErrorConfigError) as raised:
+            build_config_from_file_in_package(
+                package_name="test",
+                filename="application.yaml",
+                config_class=config_class,
+                yaml_base_key="svc",
+                error_type=error_type,
+            )
+
+    assert expected in str(raised.value)
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+    _assert_clean(_render(raised.value))
+
+
+def test_loader_keeps_library_validator_reasons(tmp_path: Path) -> None:
+    """A message the library builds from field names is still reported."""
+    path = tmp_path / "application.yaml"
+    path.write_text("odm:\n  uri: mongodb://h\n  csfle_enabled: true\n", encoding="utf-8")
+
+    with patch(
+        "fastapi_factory_utilities.core.utils.configs.get_path_file_in_package",
+        return_value=path,
+    ):
+        with pytest.raises(ValueErrorConfigError, match="requires the following fields to be set: csfle_vault_address"):
+            build_config_from_file_in_package(
+                package_name="test", filename="application.yaml", config_class=ODMConfig, yaml_base_key="odm"
+            )
+
+
+@pytest.mark.parametrize("protocol", [ProtocolEnum.OTLP_GRPC, ProtocolEnum.OTLP_HTTP])
+@pytest.mark.parametrize(
+    ("build", "exporter"),
+    [("build_tracer_provider", "OTLPSpanExporter"), ("build_meter_provider", "OTLPMetricExporter")],
+)
+def test_otlp_endpoint_userinfo(build: str, exporter: str, protocol: ProtocolEnum) -> None:
+    """The gRPC exporters get no userinfo; HTTP keeps it, as it authenticates with it."""
+    builder = OpenTelemetryPluginBuilder(
+        application=_application(),
+        settings=OpenTelemetryConfig(
+            activate=True, endpoint=Url(f"http://{USER}:{PASSWORD}@127.0.0.1:9999"), protocol=protocol
+        ),
+    )
+    suffix = "GRPC" if protocol == ProtocolEnum.OTLP_GRPC else "HTTP"
+    module = "fastapi_factory_utilities.core.plugins.opentelemetry_plugin.builder"
+    builder._resource = MagicMock()
+
+    with (
+        patch(f"{module}.{exporter}{suffix}") as exporter_class,
+        patch(f"{module}.PeriodicExportingMetricReader"),
+        patch(f"{module}.BatchSpanProcessor"),
+        patch(f"{module}.TracerProvider"),
+        patch(f"{module}.MeterProvider"),
+        patch(f"{module}.set_tracer_provider"),
+        patch(f"{module}.set_meter_provider"),
+        patch(f"{module}.set_global_textmap"),
+    ):
+        getattr(builder, build)()
+
+    endpoint: str = exporter_class.call_args.kwargs["endpoint"]
+    if protocol == ProtocolEnum.OTLP_GRPC:
+        assert endpoint == "http://127.0.0.1:9999/"
+    else:
+        assert f"{USER}:{PASSWORD}@" in endpoint
+
+
+async def test_s3_request_headers_are_not_logged(logs: _Logs) -> None:
+    """After the S3 plugin loads, botocore does not print ``Authorization`` headers."""
+    levels = {name: logging.getLogger(name).level for name in ("botocore", "aiobotocore")}
+    for name in levels:
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    plugin = S3Plugin(
+        s3_config=S3Config(
+            endpoint_url="http://127.0.0.1:1",
+            access_key_id=USER,
+            secret_access_key=PASSWORD,
+            buckets={"main": "bucket"},
+        )
+    )
+    plugin.set_application(_application())
+
+    try:
+        plugin.on_load()
+        async with get_session().create_client(
+            "s3",
+            endpoint_url="http://127.0.0.1:1",
+            aws_access_key_id=USER,
+            aws_secret_access_key=PASSWORD,
+            region_name="us-east-1",
+        ) as client:
+            with pytest.raises(Exception, match="Could not connect"):
+                await client.head_bucket(Bucket="bucket")
+        output = logs.read()
+    finally:
+        for name, level in levels.items():
+            logging.getLogger(name).setLevel(level)
+
+    assert "Authorization" not in output
+    assert USER not in output
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"redis://{USER}:12345/{PASSWORD}@127.0.0.1:1/0",
+        f"rediss://{USER}:12345#{PASSWORD}@127.0.0.1:1/0",
+    ],
+)
+async def test_redis_url_with_digits_before_unescaped_character(logs: _Logs, url: str) -> None:
+    """A URL that parses but reads the password as the port is rejected."""
+    plugin = RedisPlugin(name_suffix="svc", redis_credentials_config=RedisCredentialsConfig(url=url))
+    plugin.set_application(_application())
+
+    with pytest.raises(ValueError, match="Invalid Redis URL") as raised:
+        await plugin.on_startup()
+
+    rendered = _render(raised.value) + logs.read()
+    assert "12345" not in rendered
+    _assert_clean(rendered)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "redis://localhost:6379/0",
+        "redis://user:p%40ss%2Fword@localhost:6379/0",
+        "redis://localhost:6379/0?client_name=a@b",
+        "unix:///tmp/dir@1/redis.sock",
+        "unix://user:secret@/tmp/redis.sock?db=1",
+    ],
+)
+def test_redis_valid_urls_pass(url: str) -> None:
+    """Valid URLs are still accepted."""
+    check_redis_url(url)
+
+
+def test_taskiq_unrelated_value_error_is_unchanged() -> None:
+    """Only the URL check replaces errors."""
+    plugin = TaskiqPlugin(
+        name_suffix="svc", redis_credentials_config=RedisCredentialsConfig(url="redis://localhost:6379/0")
+    )
+    plugin.set_application(_application())
+    error = ValueError("something else")
+
+    with patch.object(plugin._scheduler_component, "configure", side_effect=error):
+        with pytest.raises(ValueError) as raised:
+            plugin.on_load()
+
+    assert raised.value is error

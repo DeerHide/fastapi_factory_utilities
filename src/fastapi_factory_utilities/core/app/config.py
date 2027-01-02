@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fastapi_factory_utilities.core.app.exceptions import ConfigBuilderError
 from fastapi_factory_utilities.core.utils.configs import (
+    InputFreeValueError,
     UnableToReadConfigFileError,
     ValueErrorConfigError,
     build_config_from_file_in_package,
@@ -63,7 +64,7 @@ class CorsConfig(BaseModel):
             ValueError: If ``allow_origins`` contains ``*`` and credentials are enabled.
         """
         if self.allow_credentials and "*" in self.allow_origins:
-            raise ValueError(
+            raise InputFreeValueError(
                 "CORS allow_origins cannot include '*' when allow_credentials is True; list explicit origins instead"
             )
         return self

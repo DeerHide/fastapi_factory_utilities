@@ -48,6 +48,16 @@ GRPC_PORT: int = 4317
 HTTP_PORT: int = 4318
 
 
+def _without_userinfo(endpoint: str) -> str:
+    """Remove ``user:password@`` from a gRPC endpoint.
+
+    The gRPC exporter does not authenticate with it: it makes it part of the
+    channel target, which cannot be reached and is logged on every failed export.
+    """
+    parsed: ParseResult = urlparse(endpoint)
+    return parsed._replace(netloc=parsed.netloc.rpartition("@")[2]).geturl()
+
+
 class OpenTelemetryPluginBuilder:
     """Configure the injection bindings for OpenTelemetryPlugin."""
 
@@ -171,7 +181,7 @@ class OpenTelemetryPluginBuilder:
             # Setup the Exporter
             if url_parsed.port == GRPC_PORT or self._config.protocol == ProtocolEnum.OTLP_GRPC:
                 exporter = OTLPMetricExporterGRPC(
-                    endpoint=f"{self._config.endpoint.unicode_string()}",
+                    endpoint=_without_userinfo(self._config.endpoint.unicode_string()),
                     timeout=self._config.timeout,
                     insecure=True if str(self._config.endpoint).startswith("http") else False,
                 )
@@ -238,7 +248,7 @@ class OpenTelemetryPluginBuilder:
             # Setup the Exporter
             if url_parsed.port == GRPC_PORT or self._config.protocol == ProtocolEnum.OTLP_GRPC:
                 insecure: bool = False if str(self._config.endpoint).startswith("https") else True
-                endpoint: str = f"{self._config.endpoint.unicode_string()}"
+                endpoint: str = _without_userinfo(self._config.endpoint.unicode_string())
                 exporter = OTLPSpanExporterGRPC(
                     endpoint=endpoint,
                     # timeout=self._config.timeout,

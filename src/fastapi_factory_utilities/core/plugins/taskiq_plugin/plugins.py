@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable
 
 from fastapi_factory_utilities.core.plugins.abstracts import PluginAbstract
-from fastapi_factory_utilities.core.plugins.redis_plugin.urls import hide_redis_url_errors
+from fastapi_factory_utilities.core.plugins.redis_plugin.urls import check_redis_url
 from fastapi_factory_utilities.core.plugins.state import SCHEDULER_COMPONENT
 from fastapi_factory_utilities.core.plugins.status import PluginStatusMixin
 from fastapi_factory_utilities.core.plugins.taskiq_plugin.builder import build_taskiq_redis_config
@@ -38,12 +38,12 @@ class TaskiqPlugin(PluginStatusMixin, PluginAbstract):
         if self._redis_credentials_config is None:
             self._redis_credentials_config = build_taskiq_redis_config(application=self._application)
         # Configure the scheduler component
-        with hide_redis_url_errors():
-            self._scheduler_component.configure(
-                redis_connection_string=self._redis_credentials_config.url,
-                app=self._application.get_asgi_app(),
-                stream_maxlen=self._stream_maxlen,
-            )
+        check_redis_url(self._redis_credentials_config.url)
+        self._scheduler_component.configure(
+            redis_connection_string=self._redis_credentials_config.url,
+            app=self._application.get_asgi_app(),
+            stream_maxlen=self._stream_maxlen,
+        )
         self._add_to_state(key=SCHEDULER_COMPONENT, value=self._scheduler_component)
         # Register the hook if provided
         if self._register_hook is not None:

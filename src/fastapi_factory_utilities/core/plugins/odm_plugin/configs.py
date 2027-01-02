@@ -4,6 +4,8 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from fastapi_factory_utilities.core.utils.configs import InputFreeValueError
+
 # CSFLE fields required together when csfle_enabled is True. No shared-library path field:
 # mongocryptd is resolved from PATH (installed via each service's Aptfile), not configured here.
 _CSFLE_REQUIRED_FIELDS: tuple[str, ...] = (
@@ -67,5 +69,5 @@ class ODMConfig(BaseModel):
         ]
         if missing_fields:
             joined_fields: str = ", ".join(missing_fields)
-            raise ValueError(f"csfle_enabled requires the following fields to be set: {joined_fields}")
+            raise InputFreeValueError(f"csfle_enabled requires the following fields to be set: {joined_fields}")
         return self

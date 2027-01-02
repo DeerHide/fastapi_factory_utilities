@@ -10,7 +10,7 @@ from fastapi_factory_utilities.core.plugins.redis_plugin.exceptions import (
     RedisPluginConfigError,
     RedisPluginNotStartedError,
 )
-from fastapi_factory_utilities.core.plugins.redis_plugin.urls import hide_redis_url_errors
+from fastapi_factory_utilities.core.plugins.redis_plugin.urls import check_redis_url
 from fastapi_factory_utilities.core.plugins.state import REDIS_CLIENT, REDIS_PLUGIN
 from fastapi_factory_utilities.core.plugins.status import PluginStatusMixin
 from fastapi_factory_utilities.core.services.status.enums import ComponentTypeEnum
@@ -104,11 +104,11 @@ class RedisPlugin(PluginStatusMixin, PluginAbstract):
         self._setup_status(component_type=ComponentTypeEnum.CACHE, identifier="Redis")
 
         try:
-            with hide_redis_url_errors():
-                self._client = Redis.from_url(
-                    self._redis_credentials_config.url,
-                    decode_responses=True,
-                )
+            check_redis_url(self._redis_credentials_config.url)
+            self._client = Redis.from_url(
+                self._redis_credentials_config.url,
+                decode_responses=True,
+            )
             await self._client.ping()
         except Exception:
             self._report_unhealthy()
