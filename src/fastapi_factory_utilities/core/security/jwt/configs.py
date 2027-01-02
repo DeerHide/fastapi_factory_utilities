@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from fastapi_factory_utilities.core.security.types import OAuth2Issuer
 from fastapi_factory_utilities.core.utils.configs import (
+    InputFreeValueError,
     UnableToReadConfigFileError,
     ValueErrorConfigError,
     build_config_from_file_in_package,
@@ -94,12 +95,12 @@ class JWTBearerAuthenticationConfig(BaseModel):
             ["aud1", "aud2", "aud3"] -> ["aud1", "aud2", "aud3"]
         """
         if v is None:
-            raise ValueError("authorized_audiences is required and must be non-empty")
+            raise InputFreeValueError("authorized_audiences is required and must be non-empty")
         if isinstance(v, str):
             v = v.split(sep=",")
         v = [item.strip() for item in v if item.strip()]
         if len(v) == 0:
-            raise ValueError("Invalid value: empty list after processing")
+            raise InputFreeValueError("Invalid value: empty list after processing")
         # Preserve first-seen order (set() would be nondeterministic).
         return list(dict.fromkeys(v))
 

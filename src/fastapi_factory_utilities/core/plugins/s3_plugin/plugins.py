@@ -1,6 +1,7 @@
 """S3 / MinIO plugin package."""
 
 from contextlib import AsyncExitStack
+from logging import INFO, getLogger
 from typing import Any
 
 from aioboto3.session import Session
@@ -46,6 +47,9 @@ class S3Plugin(PluginStatusMixin, PluginAbstract):
     def on_load(self) -> None:
         """Parse and validate S3 configuration without opening network connections."""
         assert self._application is not None
+        # At DEBUG botocore prints request headers, ``Authorization`` included.
+        for logger_name in ("botocore", "aiobotocore"):
+            getLogger(logger_name).setLevel(INFO)
         self._builder = S3Builder(
             application=self._application,
             s3_config=self._s3_config,

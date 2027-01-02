@@ -8,6 +8,7 @@ the AMQP connection starts without instrumentation.
 
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
+from urllib.parse import unquote
 
 from aio_pika import connect_robust  # pyright: ignore[reportUnknownMemberType]
 from aio_pika.abc import AbstractRobustConnection
@@ -132,8 +133,13 @@ class AiopikaPlugin(PluginStatusMixin, PluginAbstract):
         self._bind_connection_callbacks()
         self._add_to_state(key=AIOPIKA_CONNECTION, value=self._robust_connection)
         self._report_healthy()
+        # Never log the URL itself: it carries the user, the password and TLS options in its query.
+        amqp_url = self._rabbitmq_credentials_config.amqp_url
         _logger.debug(
-            "Aiopika plugin connected to the AMQP server.", amqp_url=self._rabbitmq_credentials_config.amqp_url
+            "Aiopika plugin connected to the AMQP server.",
+            host=amqp_url.host,
+            port=amqp_url.port,
+            virtual_host=unquote((amqp_url.path or "")[1:]) or "/",
         )
 
     async def on_shutdown(self) -> None:

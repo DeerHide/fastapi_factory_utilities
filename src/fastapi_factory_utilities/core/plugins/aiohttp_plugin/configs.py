@@ -1,10 +1,14 @@
 """Http service dependency config."""
 
-from pydantic import BaseModel, Field, HttpUrl
+from typing import ClassVar
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
 class HttpServiceDependencyConfig(BaseModel):
     """Http service dependency config."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(hide_input_in_errors=True)
 
     url: HttpUrl | None = Field(default=None, description="Base Url used to build the client session")
     # Pool configuration

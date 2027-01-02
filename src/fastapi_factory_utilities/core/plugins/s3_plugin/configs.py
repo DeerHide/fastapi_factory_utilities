@@ -6,11 +6,13 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from fastapi_factory_utilities.core.utils.configs import InputFreeValueError
+
 
 class S3Config(BaseModel):
     """Provides the configuration model for the S3 plugin."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     endpoint_url: str
     access_key_id: str
@@ -54,7 +56,7 @@ class S3Config(BaseModel):
             ValueError: If the path is set but missing or not a regular file.
         """
         if value is not None and not value.is_file():
-            raise ValueError("ca_bundle path must exist and be a regular file")
+            raise InputFreeValueError("ca_bundle path must exist and be a regular file")
         return value
 
     @field_validator("presign_endpoint_url", mode="before")
@@ -87,12 +89,12 @@ class S3Config(BaseModel):
             ValueError: If any key or bucket name is empty.
         """
         if not value:
-            raise ValueError("buckets must contain at least one entry")
+            raise InputFreeValueError("buckets must contain at least one entry")
         for key, bucket_name in value.items():
             if not key or not key.strip():
-                raise ValueError("bucket logical keys must be non-empty")
+                raise InputFreeValueError("bucket logical keys must be non-empty")
             if not bucket_name or not bucket_name.strip():
-                raise ValueError(f"bucket name for key {key!r} must be non-empty")
+                raise InputFreeValueError("bucket physical names must be non-empty")
         return value
 
     @model_validator(mode="after")
@@ -106,9 +108,9 @@ class S3Config(BaseModel):
             ValueError: If credentials are missing.
         """
         if not self.access_key_id or not self.secret_access_key:
-            raise ValueError("Both access_key_id and secret_access_key must be set")
+            raise InputFreeValueError("Both access_key_id and secret_access_key must be set")
         if not self.endpoint_url:
-            raise ValueError("endpoint_url must be set")
+            raise InputFreeValueError("endpoint_url must be set")
         return self
 
     def resolve_verify(self) -> bool | str:

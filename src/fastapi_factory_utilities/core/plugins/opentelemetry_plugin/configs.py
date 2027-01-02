@@ -6,6 +6,8 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, UrlConstraints, model_validator
 from pydantic_core import Url
 
+from fastapi_factory_utilities.core.utils.configs import InputFreeValueError
+
 
 class ProtocolEnum(StrEnum):
     """Defines the protocol enum for OpenTelemetry."""
@@ -78,10 +80,7 @@ class OpenTelemetryMeterConfig(BaseModel):
                 ``reader_interval_millis``.
         """
         if self.reader_timeout_millis > self.reader_interval_millis:
-            raise ValueError(
-                "reader_timeout_millis must be less than or equal to reader_interval_millis "
-                f"(got timeout={self.reader_timeout_millis}, interval={self.reader_interval_millis})"
-            )
+            raise InputFreeValueError("reader_timeout_millis must be less than or equal to reader_interval_millis")
         return self
 
 
@@ -125,7 +124,7 @@ class OpenTelemetryConfig(BaseModel):
     # Default value for the collector endpoint
     DEFAULT_COLLECTOR_ENDPOINT: str = "http://localhost:4318"
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     activate: bool = Field(
         default=False,

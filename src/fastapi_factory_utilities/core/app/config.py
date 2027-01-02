@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from fastapi_factory_utilities.core.app.exceptions import ConfigBuilderError
 from fastapi_factory_utilities.core.utils.configs import (
+    InputFreeValueError,
     UnableToReadConfigFileError,
     ValueErrorConfigError,
     build_config_from_file_in_package,
@@ -23,7 +24,7 @@ def default_allow_all() -> list[str]:
 class AppCsrfConfig(BaseModel):
     """App CSRF config."""
 
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     secret: str
     cookie_samesite: Literal["Lax", "Strict", "None"] = "Strict"
@@ -63,7 +64,7 @@ class CorsConfig(BaseModel):
             ValueError: If ``allow_origins`` contains ``*`` and credentials are enabled.
         """
         if self.allow_credentials and "*" in self.allow_origins:
-            raise ValueError(
+            raise InputFreeValueError(
                 "CORS allow_origins cannot include '*' when allow_credentials is True; list explicit origins instead"
             )
         return self
@@ -130,7 +131,8 @@ class RootConfig(BaseModel):
 
     # Pydantic configuration
     # extra = Extra.ignore, to be able to add extra categories for your application purposes
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="ignore")
+    # hide_input_in_errors: pydantic reads it from the outermost model only, and ``csrf`` is secret.
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
     # Root configuration with all sub configurations
     application: BaseApplicationConfig = Field(description="Application configuration")

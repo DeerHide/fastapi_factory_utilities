@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Callable
 
 from fastapi_factory_utilities.core.plugins.abstracts import PluginAbstract
+from fastapi_factory_utilities.core.plugins.redis_plugin.urls import check_redis_url
 from fastapi_factory_utilities.core.plugins.state import SCHEDULER_COMPONENT
 from fastapi_factory_utilities.core.plugins.status import PluginStatusMixin
 from fastapi_factory_utilities.core.plugins.taskiq_plugin.builder import build_taskiq_redis_config
@@ -37,6 +38,7 @@ class TaskiqPlugin(PluginStatusMixin, PluginAbstract):
         if self._redis_credentials_config is None:
             self._redis_credentials_config = build_taskiq_redis_config(application=self._application)
         # Configure the scheduler component
+        check_redis_url(self._redis_credentials_config.url)
         self._scheduler_component.configure(
             redis_connection_string=self._redis_credentials_config.url,
             app=self._application.get_asgi_app(),
