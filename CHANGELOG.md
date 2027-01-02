@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Tightened what reaches logs and exception messages so that connection
+  credentials are left out: the AMQP connected line now carries ``host``,
+  ``port`` and ``virtual_host`` instead of ``amqp_url``; console tracebacks no
+  longer list frame variables; rejected configuration sections no longer repeat
+  their input; YAML syntax errors report the line and column only; and Redis and
+  Taskiq replaced URL parsing errors with a fixed message. TEST-1192
+
 ## [7.9.0] - 2026-12-13
 
 ### Added

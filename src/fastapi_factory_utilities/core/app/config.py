@@ -23,7 +23,7 @@ def default_allow_all() -> list[str]:
 class AppCsrfConfig(BaseModel):
     """App CSRF config."""
 
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     secret: str
     cookie_samesite: Literal["Lax", "Strict", "None"] = "Strict"
@@ -130,7 +130,8 @@ class RootConfig(BaseModel):
 
     # Pydantic configuration
     # extra = Extra.ignore, to be able to add extra categories for your application purposes
-    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="ignore")
+    # hide_input_in_errors: pydantic reads it from the outermost model only, and ``csrf`` is secret.
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
     # Root configuration with all sub configurations
     application: BaseApplicationConfig = Field(description="Application configuration")

@@ -101,7 +101,10 @@ class YamlFileReader:
                     loader.get_data(),  # type: ignore
                 )
             except Exception as exception:
-                raise ValueError(f"Error reading YAML file: {file_path}") from exception
+                # ``from None`` and the position only: parser messages quote the file, which holds credentials.
+                mark = getattr(exception, "problem_mark", None)
+                position: str = f" (line {mark.line + 1}, column {mark.column + 1})" if mark is not None else ""
+                raise ValueError(f"Error reading YAML file: {file_path}{position}") from None
 
             return yaml_data
 

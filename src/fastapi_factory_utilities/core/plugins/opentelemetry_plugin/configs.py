@@ -125,7 +125,7 @@ class OpenTelemetryConfig(BaseModel):
     # Default value for the collector endpoint
     DEFAULT_COLLECTOR_ENDPOINT: str = "http://localhost:4318"
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     activate: bool = Field(
         default=False,

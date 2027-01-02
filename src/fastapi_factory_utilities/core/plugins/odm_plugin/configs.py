@@ -18,7 +18,7 @@ _CSFLE_REQUIRED_FIELDS: tuple[str, ...] = (
 class ODMConfig(BaseModel):
     """Provides the configuration model for the ODM plugin."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     uri: str
 

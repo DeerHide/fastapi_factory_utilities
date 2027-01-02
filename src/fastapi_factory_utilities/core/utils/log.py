@@ -154,7 +154,8 @@ def setup_log(
     match mode:
         case LogModeEnum.CONSOLE:
             log_renderer = structlog.dev.ConsoleRenderer(
-                exception_formatter=structlog.dev.RichTracebackFormatter(),
+                # show_locals=False: frame locals hold config objects and connection URLs.
+                exception_formatter=structlog.dev.RichTracebackFormatter(show_locals=False),
             )
         case LogModeEnum.JSON:
             # We rename the `event` key to `message` only in JSON logs,
